@@ -113,6 +113,28 @@ The **Calculator** page solves exercises where loose data are given (address, bl
 
 Every result has a lightbulb button that explains the method. The interface is in Spanish.
 
+
+## Virtual memory
+
+The **Virtual memory** page solves address translation exercises with a TLB and a page table (PTE), using the conventions of the exams. It has three tabs:
+
+| Tab | Input | Result |
+| --- | --- | --- |
+| Translation with TLB and PTE | Virtual address bits, page size, PPN bits, available physical pages, TLB entries; the initial TLB (`VPN PPN LRU`), the initial PTE (`VPN PPN V`) and the virtual addresses | For every access: VPN, offset, result (**HIT TLB**, **HIT PTE** or **PFE**), PPN, physical address and whether the TLB and the PTE are updated; an explanation of every access; the TLB after each access (VPN, PPN and LRU per row); the final TLB; the final PTE with the changes marked; and the virtual memory capacity, the physical address length and the PTE size |
+| Sizes and multilevel | Virtual address bits, page size, physical memory, extra bits per row and bytes per entry | Offset, VPN and PPN bits, PTE rows and size, virtual and physical capacity; and the multilevel table (entries per page, levels, bit split, size of the single table versus the first level, and memory accesses on a TLB miss) |
+| Page replacement | A sequence of pages and the number of slots | A table for each algorithm (FIFO, LRU and optimal) with the content of each slot, the page that leaves, hits and faults |
+
+**Conventions.**
+
+- The TLB is fully associative with LRU: **1 is the most recent entry** and the TLB size the oldest. A hit moves the entry to 1 and ages the ones that were more recent. A load uses a free row or replaces the entry with the highest LRU number, in the same row.
+- If the VPN is not in the TLB the PTE is consulted: with V = 1 it is a *HIT PTE*; with V = 0 it is a page fault (*PFE*).
+- A PFE assigns the **first free physical page**: the lowest number not used by any valid PTE row (the available physical pages you enter are taken into account, for example 10 for “from 0x0 to 0x9”).
+- If no physical page is free, a page is evicted: the one you give after the address (`0xC300 0xB`) or, by default, the least recently used among the pages with history (those in the initial TLB and the accessed ones). If the statement does not say it, check with it which page is evicted.
+- The physical address is `PPN × page size + offset`.
+- If an entry of the initial TLB does not match the PTE, the tool warns about it and uses it as given.
+
+Input is one row per line. In the PTE, “-” as the PPN is a page on disk (V = 0) and pages you do not write are also V = 0. The interface is in Spanish.
+
 ## Practice
 
 The **Practice** page offers three exams (**Easy**, **Intermediate** and **Hard**). All of them have the same ten activities:
@@ -152,6 +174,7 @@ The sun and moon button (top left) switches the whole website between dark (defa
 - a comparison against an independent reference model (`tests/reference.js`) on random programs;
 - Excel workbook generation;
 - the exercise model (`src/blockmodel.js`) against the same independent reference model;
+- the virtual memory model (`src/vmmodel.js`): translation against an independent reference model, replacement with well-known examples (FIFO, LRU and optimal; Belady's anomaly), sizes and multilevel tables;
 - the three practice exams: unique cells, increasing difficulty, variety of cases, solution accepted by the checker and PDF generation.
 
 The reference model checks that the engine follows the conventions above. It does not replace comparing against the official solution of a specific exercise: if your course uses other conventions, check the result against your problem statement.

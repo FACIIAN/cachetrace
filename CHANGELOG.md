@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-29
+
+### Added
+- **Virtual memory** (`/memoria-virtual/`): translation of virtual addresses with a TLB and a page table (HIT TLB, HIT PTE or page fault, physical address, whether the TLB and the PTE are updated), the TLB after every access, the final TLB and PTE, and an explanation of each access.
+- Sizes of the page table and the virtual and physical address spaces, multilevel page tables, and FIFO, LRU and optimal page replacement.
+- Tests for the virtual memory model, including a cross-check against an independent reference model (60 in total).
+- A link to the new tool in the top bar, the landing page (Spanish and English) and the guides.
+
+### Fixed
+- The PDF solutions had a blank page after every page. They now have 6, 7 and 8 pages, and a test checks that the file has no extra pages.
+
 ## [2.0.0] - 2026-10-10
 
 ### Added

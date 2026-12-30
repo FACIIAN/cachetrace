@@ -241,7 +241,7 @@ footer .made { width: 100%; color: var(--dim); font-size: 13.5px; }
 .left { display: flex; align-items: center; gap: 14px; }
 button.iconbtn { background: transparent; cursor: pointer; font: inherit; padding: 0; }
 :root[data-theme="light"] .ic-sun, :root:not([data-theme="light"]) .ic-moon { display: none; }
-.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 56px; }
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 56px; }
 .tcard { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 26px; display: flex; flex-direction: column; gap: 14px; transition: border-color .2s, transform .2s, background-color .5s; }
 .tcard:hover { border-color: var(--accent); transform: translateY(-2px); }
 .tcard h3 { font-size: 23px; }
@@ -285,3 +285,8 @@ a.lv:hover { background: color-mix(in srgb, var(--lvl) 28%, transparent); border
 .pmock .pill2.ghost { background: transparent; color: var(--text); border: 1px solid var(--line-2); }
 .grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
 @media (max-width: 720px) { .grid4 { grid-template-columns: 1fr; } }
+
+.minit .pl { display: inline-block; font: 700 11px var(--mono); padding: 1px 9px; border-radius: 99px; }
+.minit .pl.t { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.minit .pl.p { background: color-mix(in srgb, #F0B429 24%, transparent); color: var(--accent-text); }
+.minit .pl.f { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }

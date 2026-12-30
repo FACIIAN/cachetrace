@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Calculadora de memoria virtual: traducción de direcciones con TLB y tabla de páginas (hit TLB, hit PTE, fallo de página), tamaños de la PTE, tablas multinivel y reemplazo FIFO, LRU y óptimo.">
+<meta name="theme-color" content="#0B0D10">
+<title>CacheTrace · Calculadora de memoria virtual</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>
+/*__THEME_JS__*/
+</script>
+<style>
+/*__FONTS__*/
+/*__BASE_CSS__*/
+.vwrap { max-width: 1180px; margin: 0 auto; padding: 22px 20px 52px; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 640px) { .vwrap { padding: 16px 12px 44px; } }
+.vwrap > header p { color: var(--muted); max-width: 72ch; margin-top: 6px; }
+.res { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.res > .sec-head h2, .panel > h2 { font-size: 16px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .cols3 { grid-template-columns: 1fr; } }
+textarea.short { min-height: 150px; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font: 700 12px var(--mono); white-space: nowrap; }
+.pill.tlb { background: var(--ok-bg); color: var(--ok-ink); }
+.pill.pte { background: var(--warn-bg); color: var(--warn-ink); }
+.pill.pfe { background: var(--bad-bg); color: var(--bad-ink); }
+table.grid td.chg { background: var(--chg); }
+table.grid td.off { color: var(--muted); }
+table.grid th.grp { border-bottom: 2px solid var(--ink); }
+table.grid td.sep, table.grid th.sep { border-left: 2px solid var(--ink); }
+.steps li { margin: 6px 0; }
+.steps { padding-left: 20px; margin: 0; font-size: 14px; }
+.steps code, .sub code { font-family: var(--mono); font-size: 12.5px; }
+.kvt { border-collapse: collapse; width: 100%; max-width: 620px; }
+.kvt td { border-bottom: 1px solid var(--line); padding: 7px 4px; font-size: 14px; }
+.kvt td:last-child { text-align: right; font: 600 14px var(--mono); }
+</style>
+</head>
+<body data-page="memoria-virtual">
+<!--__CHROME__-->
+<div class="vwrap">
+  <header>
+    <h1>Calculadora de memoria virtual</h1>
+    <p>Introduce la tabla de páginas (PTE), la TLB inicial y los accesos del ejercicio. Obtendrás, para cada dirección, si es HIT TLB, HIT PTE o fallo de página (PFE), la dirección física, la TLB tras cada acceso y la PTE final. También calcula los tamaños, las tablas multinivel y el reemplazo FIFO, LRU y óptimo.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Tipo de cálculo">
+    <button type="button" role="tab" id="tb1" aria-controls="tab1" aria-selected="true">Traducción con TLB y PTE</button>
+    <button type="button" role="tab" id="tb2" aria-controls="tab2" aria-selected="false">Tamaños y multinivel</button>
+    <button type="button" role="tab" id="tb3" aria-controls="tab3" aria-selected="false">Reemplazo de páginas</button>
+  </div>
+  <div id="msgs"></div>
+
+  <!-- tab 1 -->
+  <div id="tab1" role="tabpanel" aria-labelledby="tb1" class="stack" style="gap:16px">
+    <section class="panel stack">
+      <h2>Sistema</h2>
+      <div class="fields">
+        <div class="field"><label for="vaBits">Bits de la dirección virtual</label><input id="vaBits" type="number" min="8" max="48" value="16"></div>
+        <div class="field"><label for="page">Tamaño de página</label><div class="size"><input id="page" type="text" inputmode="decimal" value="4" spellcheck="false"><select id="page_u" aria-label="Unidad del tamaño de página"></select></div></div>
+        <div class="field"><label for="ppnBits">Bits del PPN</label><input id="ppnBits" type="number" min="1" max="32" value="4"></div>
+        <div class="field"><label for="physPages">Páginas físicas disponibles</label><input id="physPages" type="number" min="1" value="10"></div>
+        <div class="field"><label for="tlbSize">Entradas de la TLB</label><input id="tlbSize" type="number" min="1" max="64" value="4"></div>
+      </div>
+      <p class="note" id="vinfo"></p>
+      <div class="cols3">
+        <div class="field"><label for="inTLB">TLB inicial (VPN PPN LRU)</label><textarea id="inTLB" class="short" spellcheck="false" placeholder="0x2 0x3 1&#10;0x9 0x7 2"></textarea></div>
+        <div class="field"><label for="inPTE">PTE inicial (VPN PPN V)</label><textarea id="inPTE" class="short" spellcheck="false" placeholder="0x0 0x4 1&#10;0x1 - 0"></textarea></div>
+        <div class="field"><label for="inAcc">Accesos (dirección virtual)</label><textarea id="inAcc" class="short" spellcheck="false" placeholder="0x2A10&#10;0x7BCD"></textarea></div>
+      </div>
+      <p class="note">Valores en hexadecimal, una fila por línea. En la TLB, LRU = 1 es la entrada más reciente y el tamaño de la TLB la más antigua; una línea con «-» es una fila vacía. En la PTE, «-» en el PPN es una página que está en disco (V = 0); las páginas que no escribas también valen V = 0. Si el enunciado indica qué página expulsar cuando no quedan páginas físicas libres, escribe su VPN después de la dirección (<code>0xC300 0xB</code>).</p>
+      <div class="btns"><button class="btn primary" id="run1" type="button">Calcular</button><button class="btn" id="example1" type="button">Cargar ejemplo</button></div>
+    </section>
+    <details class="panel">
+      <summary>Convenciones del modelo</summary>
+      <div class="body"><p>TLB totalmente asociativa con LRU: un hit pasa la entrada a 1 y envejece las que eran más recientes; una carga sustituye una fila libre o la entrada con el LRU más alto. Un fallo de página usa la primera página física libre (la de menor número que no usa ninguna fila válida de la PTE). Si no queda ninguna, se expulsa la página indicada o, por defecto, la menos recientemente usada entre las que tienen historial (las de la TLB inicial y las accedidas). La dirección física es PPN × tamaño de página + offset.</p></div>
+    </details>
+    <div id="out1" class="stack" style="gap:16px"></div>
+  </div>
+
+  <!-- tab 2 -->
+  <div id="tab2" role="tabpanel" aria-labelledby="tb2" class="stack" style="gap:16px" hidden>
+    <section class="panel stack">
+      <h2>Datos</h2>
+      <div class="fields">
+        <div class="field"><label for="vaBits2">Bits de la dirección virtual</label><input id="vaBits2" type="number" min="8" max="64" value="32"></div>
+        <div class="field"><label for="page2">Tamaño de página</label><div class="size"><input id="page2" type="text" inputmode="decimal" value="8" spellcheck="false"><select id="page2_u" aria-label="Unidad del tamaño de página"></select></div></div>
+        <div class="field"><label for="ram2">Memoria física (RAM)</label><div class="size"><input id="ram2" type="text" inputmode="decimal" value="2" spellcheck="false"><select id="ram2_u" aria-label="Unidad de la memoria física"></select></div></div>
+        <div class="field"><label for="extra2">Bits extra por fila de la PTE</label><input id="extra2" type="number" min="0" max="32" value="0"></div>
+        <div class="field"><label for="pteBytes">Bytes por entrada (multinivel)</label><input id="pteBytes" type="number" min="1" value="4"></div>
+      </div>
+      <p class="note">La fila de la PTE tiene el PPN, 1 bit de validez y los bits extra (permisos, dirty…). Los bytes por entrada solo se usan para la tabla multinivel, donde cada nivel ocupa una página.</p>
+      <div class="btns"><button class="btn primary" id="run2" type="button">Calcular</button><button class="btn" id="example2" type="button">Cargar ejemplo</button></div>
+    </section>
+    <div id="out2" class="stack" style="gap:16px"></div>
+  </div>
+
+  <!-- tab 3 -->
+  <div id="tab3" role="tabpanel" aria-labelledby="tb3" class="stack" style="gap:16px" hidden>
+    <section class="panel stack">
+      <h2>Secuencia de páginas</h2>
+      <div class="field"><label for="seq">Páginas referenciadas</label><textarea id="seq" class="short" spellcheck="false" placeholder="1 2 3 4 2 1 5"></textarea></div>
+      <div class="fields">
+        <div class="field"><label for="slots">Huecos (entradas de la TLB o marcos)</label><input id="slots" type="number" min="1" max="16" value="4"></div>
+        <div class="field"><span class="lbl">Algoritmos</span>
+          <div class="btns" style="gap:14px">
+            <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="algo" value="FIFO" checked> FIFO</label>
+            <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="algo" value="LRU" checked> LRU</label>
+            <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="algo" value="OPT" checked> Óptimo</label>
+          </div>
+        </div>
+      </div>
+      <p class="note">Números de página separados por espacios o comas (decimal, o hexadecimal con 0x).</p>
+      <div class="btns"><button class="btn primary" id="run3" type="button">Calcular</button><button class="btn" id="example3" type="button">Cargar ejemplo</button></div>
+    </section>
+    <div id="out3" class="stack" style="gap:16px"></div>
+  </div>
+</div>
+<footer class="foot">CacheTrace v{{VERSION}} · Licencia MIT · <a href="{{REPO_URL}}" target="_blank" rel="noopener">Código en GitHub</a> · Los datos se procesan en tu navegador y no se envían a ningún servidor.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*__LIBS__*/
+</script>
+<script>
+/*__VM__*/
+</script>
+<script>
+(function () {
+  'use strict';
+  const V = VMModel;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const { sizeOf } = Sizes;
+  Sizes.init(['page', 'page2', 'ram2']);
+  $('#page_u').value = 'KB'; $('#page2_u').value = 'KB'; $('#ram2_u').value = 'GB';
+  const STORE = 'ct-vm-v1';
+  const FIELDS = ['vaBits', 'page', 'page_u', 'ppnBits', 'physPages', 'tlbSize', 'inTLB', 'inPTE', 'inAcc', 'vaBits2', 'page2', 'page2_u', 'ram2', 'ram2_u', 'extra2', 'pteBytes', 'seq', 'slots'];
+  const EX1 = {
+    vaBits: '16', page: '4', page_u: 'KB', ppnBits: '4', physPages: '10', tlbSize: '4',
+    inTLB: '0x2 0x3 1\n0x9 0x7 2\n0x5 0x0 3\n0xC 0x2 4',
+    inPTE: '0x0 0x4 1\n0x1 - 0\n0x2 0x3 1\n0x3 - 0\n0x4 - 0\n0x5 0x0 1\n0x6 - 0\n0x7 - 0\n0x8 - 0\n0x9 0x7 1\n0xA - 0\n0xB 0x1 1\n0xC 0x2 1\n0xD - 0\n0xE 0x9 1\n0xF - 0',
+    inAcc: '0x2A10\n0x7BCD\n0xB004\n0x2FFF\n0xE123\n0x7001\n0x1F00',
+  };
+  const EX2 = { vaBits2: '32', page2: '8', page2_u: 'KB', ram2: '2', ram2_u: 'GB', extra2: '0', pteBytes: '4' };
+  const EX3 = { seq: '3 1 4 1 5 9 2 6 5 3 5 8 9 7 9 3 2 3 8 4', slots: '4' };
+
+  /* ---------------------------------------------------------------- helpers */
+  const H = V.H;
+  function showMsg(errors, warns) {
+    let h = '';
+    if (errors && errors.length) h += '<div class="msg err"><ul>' + errors.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
+    if (warns && warns.length) h += '<div class="msg warn"><ul>' + warns.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
+    $('#msgs').innerHTML = h;
+  }
+  let toastTimer;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2600); }
+  function section(title, hintKey, cfg) {
+    const root = document.createElement('section'); root.className = 'res';
+    const head = document.createElement('div'); head.className = 'sec-head';
+    const h = document.createElement('h2'); h.textContent = title; head.appendChild(h); root.appendChild(head);
+    if (hintKey) { const hint = HintUI.create(Hints.get(hintKey, cfg || {})); head.appendChild(hint.button); root.appendChild(hint.panel); }
+    const body = document.createElement('div'); body.className = 'stack'; root.appendChild(body);
+    return { root, body };
+  }
+  const cell = (c) => (typeof c === 'object' && c !== null ? `<td class="${c.cls || ''}">${c.html !== undefined ? c.html : esc(c.text)}</td>` : `<td>${esc(c)}</td>`);
+  const tableHtml = (head, rows) => `<div class="scroll-x"><table class="grid"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const kv = (items) => `<div class="kv">${items.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>`;
+  const pill = (kind) => `<span class="pill ${kind === 'HIT_TLB' ? 'tlb' : kind === 'HIT_PTE' ? 'pte' : 'pfe'}">${V.KIND[kind]}</span>`;
+
+  function readCfg() {
+    return { vaBits: parseInt($('#vaBits').value, 10), pageBytes: sizeOf('page'), ppnBits: parseInt($('#ppnBits').value, 10), physPages: parseInt($('#physPages').value, 10), tlbSize: parseInt($('#tlbSize').value, 10) };
+  }
+  function info() {
+    const cfg = readCfg();
+    if (V.validate(cfg).length) { $('#vinfo').textContent = ''; return; }
+    const g = V.geometry(cfg);
+    $('#vinfo').textContent = `VPN de ${g.vpnBits} bits, offset de ${g.offBits} bits y dirección física de ${g.paBits} bits (PPN de ${g.ppnBits}). La PTE tiene ${Math.pow(2, g.vpnBits)} filas.`;
+  }
+
+  /* ---------------------------------------------------------------- tab 1 */
+  function tlbGrid(res) {
+    const T = res.cfg.tlbSize, N = res.tlbStates.length;
+    const cols = (k) => Array.from({ length: N }, (_, i) => `<th class="${i === 0 && k > 0 ? 'sep' : ''}">${i}</th>`).join('');
+    let h = `<div class="scroll-x"><table class="grid"><thead><tr><th rowspan="2">Fila</th><th class="grp" colspan="${N}">VPN</th><th class="grp sep" colspan="${N}">PPN</th><th class="grp sep" colspan="${N}">LRU</th></tr><tr>${cols(0)}${cols(1)}${cols(2)}</tr></thead><tbody>`;
+    for (let r = 0; r < T; r++) {
+      h += `<tr><td>${r + 1}</td>`;
+      ['vpn', 'ppn', 'lru'].forEach((f, k) => {
+        res.tlbStates.forEach((st, i) => {
+          const e = st[r];
+          const txt = e.v ? (f === 'lru' ? String(e.lru) : H(e[f])) : '—';
+          h += `<td class="${i === 0 && k > 0 ? 'sep ' : ''}${e.changed ? 'chg' : ''}${e.v ? '' : ' off'}">${txt}</td>`;
+        });
+      });
+      h += '</tr>';
+    }
+    return h + '</tbody></table></div>';
+  }
+
+  function run1() {
+    const cfg = readCfg(), out = $('#out1');
+    out.innerHTML = '';
+    const errs = V.validate(cfg);
+    if (errs.length) { showMsg(errs); return; }
+    const T1 = V.parseTLB($('#inTLB').value, cfg), P1 = V.parsePTE($('#inPTE').value, cfg), A1 = V.parseAccesses($('#inAcc').value, cfg);
+    const all = T1.errors.concat(P1.errors, A1.errors);
+    if (!A1.accesses.length && !all.length) all.push('Escribe al menos un acceso, por ejemplo "0x2A10".');
+    if (all.length) { showMsg(all); return; }
+    const res = V.translate(cfg, T1.entries, P1.rows, A1.accesses);
+    showMsg([], res.warnings);
+    const g = res.geo, t = res.totals;
+
+    const s0 = section('Resultado', null, cfg);
+    s0.body.innerHTML = kv([['HIT TLB', t.hitsTLB], ['HIT PTE (miss TLB)', t.hitsPTE], ['PFE (fallos de página)', t.pfe], ['Accesos', t.accesses]]);
+    out.appendChild(s0.root);
+
+    const withEv = t.evictions > 0;
+    const s1 = section('Tabla de accesos', 'vm-translate', cfg);
+    s1.body.innerHTML = tableHtml(['N.º', 'Dirección virtual', 'VPN', 'Page offset', 'Resultado', 'PPN', 'Dirección física', 'Actualizar TLB', 'Actualizar PTE'].concat(withEv ? ['Página expulsada'] : []),
+      res.rows.map((r) => [r.n, H(r.va, g.vaHex), H(r.vpn), H(r.offset), { html: pill(r.kind) }, H(r.ppn), H(r.pa, g.paHex), r.updTLB ? 'X' : '', r.updPTE ? 'X' : ''].concat(withEv ? [r.evicted ? `${H(r.evicted.vpn)} (PPN ${H(r.evicted.ppn)})` : ''] : [])));
+    out.appendChild(s1.root);
+
+    const s2 = section('Cómo sale cada acceso', null, cfg);
+    s2.body.innerHTML = `<ol class="steps">${res.rows.map((r) => `<li>${esc(V.explain(r, cfg))}${r.notes.map((n) => ' ' + esc(n)).join('')}</li>`).join('')}</ol>`;
+    out.appendChild(s2.root);
+
+    const s3 = section('TLB tras cada acceso', 'vm-tlb', cfg);
+    s3.body.innerHTML = tlbGrid(res) + '<p class="sub">Columna 0: estado inicial. Las celdas amarillas son las de la fila que cambia en ese acceso.</p>';
+    out.appendChild(s3.root);
+
+    const s4 = section('TLB final', null, cfg);
+    s4.body.innerHTML = tableHtml(['Fila', 'VPN', 'PPN', 'LRU'], res.tlbFinal.map((e, i) => [i + 1, e.v ? H(e.vpn) : '—', e.v ? H(e.ppn) : '—', e.v ? e.lru : '—']));
+    out.appendChild(s4.root);
+
+    const s5 = section('PTE final', 'vm-pte', cfg);
+    const pc = (b, a, f) => ({ html: b === a ? esc(f(a)) : `${esc(f(b))} → ${esc(f(a))}`, cls: b === a ? '' : 'chg' });
+    s5.body.innerHTML = tableHtml(['VPN', 'PPN', 'V'], res.pteFinal.map((r) => [H(r.vpn), pc(r.before.v ? r.before.ppn : null, r.after.v ? r.after.ppn : null, (x) => (x === null ? '(vacío)' : H(x))), pc(r.before.v, r.after.v, String)]))
+      + '<p class="sub">Las filas amarillas cambian durante la ejecución.</p>';
+    out.appendChild(s5.root);
+
+    const d = V.dimension({ vaBits: cfg.vaBits, pageBytes: cfg.pageBytes, ppnBits: cfg.ppnBits });
+    if (!d.errors.length) {
+      const s6 = section('Tamaños del sistema', 'vm-size', cfg);
+      s6.body.innerHTML = `<table class="kvt"><tr><td>Capacidad de la memoria virtual (2<sup>${d.vaBits}</sup>)</td><td>${esc(d.vmText)}</td></tr><tr><td>Longitud de la dirección física (offset + PPN = ${d.offBits} + ${d.ppnBits})</td><td>${d.paBits} bits</td></tr><tr><td>Filas de la PTE (2<sup>${d.vpnBits}</sup>)</td><td>${String(d.pteRows)}</td></tr><tr><td>Bits por fila (PPN + V = ${d.ppnBits} + 1)</td><td>${d.pteRowBits}</td></tr><tr><td>Tamaño de la PTE (filas × bits)</td><td>${esc(d.pteText)}</td></tr></table>`;
+      out.appendChild(s6.root);
+    }
+  }
+
+  /* ---------------------------------------------------------------- tab 2 */
+  function run2() {
+    const out = $('#out2'); out.innerHTML = '';
+    const vaBits = parseInt($('#vaBits2').value, 10), pageBytes = sizeOf('page2'), ramBytes = sizeOf('ram2'), extra = parseInt($('#extra2').value, 10) || 0, pteBytes = parseInt($('#pteBytes').value, 10);
+    const d = V.dimension({ vaBits, pageBytes, ramBytes, extraBits: extra });
+    if (d.errors.length) { showMsg(d.errors); return; }
+    showMsg([]);
+    const s1 = section('Tamaños', 'vm-size', {});
+    s1.body.innerHTML = `<table class="kvt">
+      <tr><td>Bits de la dirección virtual</td><td>${d.vaBits}</td></tr><tr><td>Bits de la dirección física</td><td>${d.paBits}</td></tr>
+      <tr><td>Bits del offset (log<sub>2</sub> de la página)</td><td>${d.offBits}</td></tr><tr><td>Bits del VPN</td><td>${d.vpnBits}</td></tr><tr><td>Bits del PPN</td><td>${d.ppnBits}</td></tr>
+      <tr><td>Páginas virtuales (2<sup>${d.vpnBits}</sup>)</td><td>${String(d.virtualPages)}</td></tr><tr><td>Páginas físicas (2<sup>${d.ppnBits}</sup>)</td><td>${String(d.physicalPages)}</td></tr>
+      <tr><td>Capacidad de la memoria virtual</td><td>${esc(d.vmText)}</td></tr><tr><td>Memoria física</td><td>${esc(d.ramText)}</td></tr>
+      <tr><td>Bits por fila de la PTE (${d.ppnBits} + 1${d.extraBits ? ' + ' + d.extraBits : ''})</td><td>${d.pteRowBits}</td></tr>
+      <tr><td>Filas de la PTE</td><td>${String(d.pteRows)}</td></tr>
+      <tr><td>Tamaño de la PTE (${String(d.pteRows)} × ${d.pteRowBits} bits)</td><td>${esc(d.pteText)}</td></tr></table>`;
+    out.appendChild(s1.root);
+    if (pteBytes >= 1) {
+      const m = V.multilevel({ vaBits, pageBytes, pteBytes });
+      const s2 = section('Tabla de páginas multinivel', 'vm-multi', {});
+      if (m.errors.length) s2.body.innerHTML = `<p class="sub">${esc(m.errors[0])}</p>`;
+      else s2.body.innerHTML = `<table class="kvt">
+        <tr><td>Entradas por página (${V.sizeText(pageBytes)} ÷ ${pteBytes} B)</td><td>${m.entriesPerPage}</td></tr><tr><td>Bits por nivel como máximo (log<sub>2</sub>)</td><td>${m.bitsPerLevel}</td></tr>
+        <tr><td>Niveles necesarios (⌈${m.vpnBits} ÷ ${m.bitsPerLevel}⌉)</td><td>${m.levels}</td></tr>
+        <tr><td>Reparto de la dirección virtual</td><td>${m.split.join(' + ')} + ${m.offBits} (offset)</td></tr>
+        <tr><td>Tabla única (2<sup>${m.vpnBits}</sup> × ${pteBytes} B)</td><td>${esc(V.sizeText(m.singleBytes))}</td></tr><tr><td>Tabla del primer nivel (2<sup>${m.split[0]}</sup> × ${pteBytes} B)</td><td>${esc(V.sizeText(m.topBytes))}</td></tr>
+        <tr><td>Accesos a memoria con miss en la TLB (${m.levels} niveles + el dato)</td><td>${m.accessesOnTLBMiss}</td></tr></table>
+        <p class="sub">Con la tabla única hay que tener entera la PTE en memoria para cada proceso. Con varios niveles solo es obligatorio el primer nivel; las demás tablas se crean cuando el proceso usa esa zona del espacio virtual.</p>`;
+      out.appendChild(s2.root);
+    }
+  }
+
+  /* ---------------------------------------------------------------- tab 3 */
+  function run3() {
+    const out = $('#out3'); out.innerHTML = '';
+    const P = V.parseSequence($('#seq').value), slots = parseInt($('#slots').value, 10);
+    const algos = Array.from(document.querySelectorAll('.algo:checked')).map((c) => c.value);
+    const errs = P.errors.slice();
+    if (!P.seq.length && !errs.length) errs.push('Escribe al menos una página.');
+    if (!(slots >= 1 && slots <= 16)) errs.push('Los huecos deben estar entre 1 y 16.');
+    if (!algos.length) errs.push('Marca al menos un algoritmo.');
+    if (errs.length) { showMsg(errs); return; }
+    showMsg([]);
+    const names = { FIFO: 'FIFO', LRU: 'LRU', OPT: 'Óptimo' };
+    const results = algos.map((a) => V.replacement(P.seq, slots, a));
+    results.forEach((r) => {
+      const s = section(`${names[r.algo]} con ${slots} huecos`, 'vm-replace', {});
+      let h = `<div class="scroll-x"><table class="grid"><thead><tr><th>Acceso</th>${r.steps.map((st) => `<th>${st.n}</th>`).join('')}</tr></thead><tbody><tr><td class="l">Página</td>${r.steps.map((st) => `<td><b>${st.page}</b></td>`).join('')}</tr>`;
+      for (let k = 0; k < slots; k++) h += `<tr><td class="l">Hueco ${k + 1}</td>${r.steps.map((st) => `<td class="${!st.hit && st.slot === k ? 'chg' : ''}">${st.slots[k] === null ? '' : st.slots[k]}</td>`).join('')}</tr>`;
+      h += `<tr><td class="l">Resultado</td>${r.steps.map((st) => `<td class="${st.hit ? 'hit' : 'miss'}">${st.hit ? 'hit' : 'fallo'}</td>`).join('')}</tr><tr><td class="l">Sale</td>${r.steps.map((st) => `<td>${st.victim === null ? '' : st.victim}</td>`).join('')}</tr></tbody></table></div>`;
+      s.body.innerHTML = h + kv([['Fallos', r.misses], ['Hits', r.hits], ['Tasa de aciertos', `${((100 * r.hits) / P.seq.length).toFixed(1)} %`]]) + '<p class="sub">Las celdas amarillas son la página que entra en cada fallo.</p>';
+      out.appendChild(s.root);
+    });
+    if (results.length > 1) {
+      const c = section('Comparación', null, {});
+      c.body.innerHTML = tableHtml(['Algoritmo', 'Fallos', 'Hits', 'Tasa de aciertos'], results.map((r) => [{ text: names[r.algo], cls: 'l' }, r.misses, r.hits, `${((100 * r.hits) / P.seq.length).toFixed(1)} %`]));
+      out.appendChild(c.root);
+    }
+  }
+
+  /* ---------------------------------------------------------------- wiring */
+  const tabs = [['tb1', 'tab1'], ['tb2', 'tab2'], ['tb3', 'tab3']];
+  tabs.forEach(([b, p]) => $('#' + b).addEventListener('click', () => { tabs.forEach(([bb, pp]) => { $('#' + bb).setAttribute('aria-selected', String(bb === b)); $('#' + pp).hidden = pp !== p; }); showMsg([]); }));
+  const save = () => { try { const o = {}; FIELDS.forEach((f) => { o[f] = $('#' + f).value; }); localStorage.setItem(STORE, JSON.stringify(o)); } catch (e) { /* storage unavailable */ } };
+  const load = () => { try { const raw = localStorage.getItem(STORE); if (!raw) return false; const o = JSON.parse(raw); FIELDS.forEach((f) => { if (typeof o[f] === 'string') $('#' + f).value = o[f]; }); return true; } catch (e) { return false; } };
+  const fill = (o) => Object.keys(o).forEach((k) => { $('#' + k).value = o[k]; });
+  ['vaBits', 'page', 'page_u', 'ppnBits', 'physPages', 'tlbSize'].forEach((id) => ['input', 'change'].forEach((ev) => $('#' + id).addEventListener(ev, info)));
+  $('#ppnBits').addEventListener('input', () => { const b = parseInt($('#ppnBits').value, 10), m = Math.pow(2, b); if (b >= 1 && b <= 32 && parseInt($('#physPages').value, 10) > m) $('#physPages').value = String(m); });
+  $('#run1').addEventListener('click', () => { save(); run1(); });
+  $('#run2').addEventListener('click', () => { save(); run2(); });
+  $('#run3').addEventListener('click', () => { save(); run3(); });
+  $('#example1').addEventListener('click', () => { fill(EX1); info(); run1(); toast('Ejemplo cargado'); });
+  $('#example2').addEventListener('click', () => { fill(EX2); run2(); toast('Ejemplo cargado'); });
+  $('#example3').addEventListener('click', () => { fill(EX3); run3(); toast('Ejemplo cargado'); });
+  document.addEventListener('keydown', (e) => {
+    if (!((e.ctrlKey || e.metaKey) && e.key === 'Enter')) return;
+    const open = ['tab1', 'tab2', 'tab3'].find((id) => !$('#' + id).hidden);
+    ({ tab1: run1, tab2: run2, tab3: run3 })[open]();
+  });
+
+  if (!load()) { fill(EX1); fill(EX2); fill(EX3); }
+  info(); run1(); run2(); run3(); showMsg([]);
+})();
+</script>
+</body>
+</html>

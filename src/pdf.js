@@ -122,23 +122,28 @@ function renderExam(doc, exam) {
   ].map((r) => r.map((c) => ({ text: String(c) }))), { stretchLast: true });
 }
 
-/** Returns a Promise with the PDF as a Buffer. */
-function examPdf(levelId) {
+/** Builds a solution PDF. Resolves to { buffer, pages }. */
+function examPdfInfo(levelId) {
   const exam = Exams.build(levelId);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: `Solucionario ${exam.name} · CacheTrace`, Author: 'CacheTrace', Subject: 'Memoria caché' } });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     renderExam(doc, exam);
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
+      // The footer sits inside the bottom margin; without this, writing there would open a new (blank) page.
+      doc.page.margins.bottom = 0;
       doc.fillColor(COL.muted).font('Helvetica').fontSize(8).text(`CacheTrace · Examen ${exam.name} · Página ${i + 1} de ${range.count}`, M, doc.page.height - 28, { width: doc.page.width - 2 * M, align: 'center', lineBreak: false });
     }
+    doc.on('end', () => resolve({ buffer: Buffer.concat(chunks), pages: range.count }));
     doc.end();
   });
 }
 
-module.exports = { examPdf };
+/** Returns a Promise with the PDF as a Buffer. */
+const examPdf = async (levelId) => (await examPdfInfo(levelId)).buffer;
+
+module.exports = { examPdf, examPdfInfo };

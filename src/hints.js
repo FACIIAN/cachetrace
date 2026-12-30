@@ -96,6 +96,44 @@ const Hints = (function () {
         <li>Carga el bloque; un SW deja D=1, un LW no. Después actualiza el orden: el bloque accedido pasa a ser el MRU.</li></ol>
         <p>Si es un hit no hay víctima ni write-back: solo cambian D (si es un SW) y el orden LRU.</p>`;
     },
+    'vm-translate'() {
+      return `<p>Para cada dirección virtual, en este orden:</p><ol>
+        <li><b>VPN y offset</b>: el offset son los últimos log<sub>2</sub>(tamaño de página) bits de la dirección y el VPN es lo que queda a la izquierda (equivale a dividir la dirección entre el tamaño de página).</li>
+        <li>Busca el VPN en la <b>TLB</b>, solo en las entradas válidas. Si está, es <b>HIT TLB</b>: el PPN sale de la TLB y no se consulta la PTE. Su LRU pasa a 1 y las entradas más recientes que ella (LRU menor) envejecen una posición.</li>
+        <li>Si no está, mira la fila del VPN en la <b>PTE</b>. Con V = 1 es <b>HIT PTE</b> (miss en la TLB): el PPN sale de la PTE y hay que cargar la traducción en la TLB.</li>
+        <li>Con V = 0 es <b>PFE</b> (fallo de página): la página se trae del disco a la <b>primera página física libre</b> (la de menor número que no use ninguna fila válida de la PTE). Actualiza la PTE (V = 1 y el PPN) y carga la traducción en la TLB.</li>
+        <li>Cargar en la TLB: se ocupa una fila libre o se sustituye la entrada con el LRU más alto (la más antigua). La nueva entrada queda con LRU 1 y las demás suben una posición.</li>
+        <li><b>Dirección física</b> = PPN seguido del offset (PPN × tamaño de página + offset).</li></ol>
+        <p>Columnas: <b>Actualizar TLB</b> = X en cada miss de la TLB (HIT PTE y PFE); <b>Actualizar PTE</b> = X solo en un PFE. En el LRU, 1 es la entrada más reciente y el tamaño de la TLB la más antigua.</p>`;
+    },
+    'vm-tlb'() {
+      return `<p>Cada columna es el estado de la TLB <b>después</b> de ese acceso (la columna 0 es el estado inicial). Las filas no se mueven: una entrada nueva ocupa la fila de la que sustituye. Las celdas amarillas son las que han cambiado de fila en ese acceso. Comprueba que los LRU de cada columna son siempre 1, 2, 3… sin repetirse.</p>`;
+    },
+    'vm-pte'() {
+      return `<p>La PTE final es la inicial con los cambios de los fallos de página: una fila pasa de V = 0 a V = 1 y recibe el PPN de la página física asignada. Si hubo que expulsar una página porque no quedaban páginas físicas libres, su fila pasa a V = 0.</p>`;
+    },
+    'vm-size'() {
+      return `<p>Fórmulas:</p><ul>
+        <li><b>Offset</b> = log<sub>2</sub>(tamaño de página) bits.</li>
+        <li><b>VPN</b> = bits de la dirección virtual − offset. <b>PPN</b> = bits de la dirección física − offset.</li>
+        <li><b>Capacidad de la memoria virtual</b> = 2<sup>bits de la dirección virtual</sup> bytes.</li>
+        <li><b>Longitud de la dirección física</b> = bits del offset + bits del PPN.</li>
+        <li><b>Fila de la PTE</b> = PPN + 1 bit de validez (+ bits de permisos, si los hay). <b>Filas</b> = 2<sup>VPN</sup>.</li>
+        <li><b>Tamaño de la PTE</b> = filas × bits por fila (divide entre 8 para bytes).</li></ul>`;
+    },
+    'vm-multi'() {
+      return `<p>En una tabla multinivel cada nivel es una tabla que ocupa exactamente una página:</p><ul>
+        <li><b>Entradas por página</b> = tamaño de página ÷ tamaño de una entrada. <b>Bits por nivel</b> = log<sub>2</sub>(entradas por página).</li>
+        <li><b>Niveles</b> = ⌈bits del VPN ÷ bits por nivel⌉. Los bits del VPN se reparten entre los niveles.</li>
+        <li>Solo hace falta tener en memoria el primer nivel y las tablas de los bloques que el proceso usa realmente.</li>
+        <li>Con un miss en la TLB hacen falta <b>niveles</b> accesos a memoria para recorrer las tablas, más uno para el dato.</li></ul>`;
+    },
+    'vm-replace'() {
+      return `<p>Se recorre la secuencia de páginas. Si la página ya está en un hueco es un <b>hit</b>; si no, es un <b>fallo</b> y entra en un hueco libre (el primero vacío) o, si están todos ocupados, sustituye a una víctima en su mismo hueco:</p><ul>
+        <li><b>FIFO</b>: sale la que lleva más tiempo en memoria (cuenta la llegada; los hits no cambian el orden).</li>
+        <li><b>LRU</b>: sale la que lleva más tiempo sin usarse (cada hit la renueva).</li>
+        <li><b>Óptimo</b>: sale la que se volverá a usar más tarde, o la que no se usará más. Necesita conocer el futuro y sirve de referencia.</li></ul>`;
+    },
     final(cfg) {
       return `<p>Es el mismo procedimiento que en la actividad 6, repetido acceso a acceso sobre el mismo conjunto.</p><ul>
         <li>Apunta el orden LRU después de cada acceso: es la clave para saber quién es la víctima del siguiente miss.</li>

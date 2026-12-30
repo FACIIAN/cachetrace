@@ -113,6 +113,28 @@ La página **Calculadora** resuelve los ejercicios en los que se dan datos suelt
 
 Cada resultado lleva un botón con una bombilla que explica el método.
 
+
+## Memoria virtual
+
+La página **Memoria virtual** resuelve los ejercicios de traducción de direcciones con TLB y tabla de páginas (PTE), con las convenciones de los exámenes. Tiene tres pestañas:
+
+| Pestaña | Entrada | Resultado |
+| --- | --- | --- |
+| Traducción con TLB y PTE | Bits de la dirección virtual, tamaño de página, bits del PPN, páginas físicas disponibles, entradas de la TLB; la TLB inicial (`VPN PPN LRU`), la PTE inicial (`VPN PPN V`) y las direcciones virtuales | Para cada acceso: VPN, offset, resultado (**HIT TLB**, **HIT PTE** o **PFE**), PPN, dirección física y si hay que actualizar la TLB y la PTE; una explicación de cada acceso; la TLB tras cada acceso (VPN, PPN y LRU por fila); la TLB final; la PTE final con los cambios marcados; y la capacidad de la memoria virtual, la longitud de la dirección física y el tamaño de la PTE |
+| Tamaños y multinivel | Bits de la dirección virtual, tamaño de página, memoria física, bits extra por fila y bytes por entrada | Bits de offset, VPN y PPN, filas y tamaño de la PTE, capacidad virtual y física; y la tabla multinivel (entradas por página, niveles, reparto de bits, tamaño de la tabla única frente al primer nivel y accesos a memoria con un miss en la TLB) |
+| Reemplazo de páginas | Secuencia de páginas y número de huecos | Tabla de cada algoritmo (FIFO, LRU y óptimo) con el contenido de cada hueco, la página que sale, hits y fallos |
+
+**Convenciones.**
+
+- La TLB es totalmente asociativa con LRU: **1 es la entrada más reciente** y el tamaño de la TLB la más antigua. Un hit pasa la entrada a 1 y envejece una posición las que eran más recientes. Una carga ocupa una fila libre o sustituye la entrada con el LRU más alto, en la misma fila.
+- Si el VPN no está en la TLB se consulta la PTE: con V = 1 es *HIT PTE*; con V = 0 es un fallo de página (*PFE*).
+- Un PFE asigna la **primera página física libre**: la de menor número que no usa ninguna fila válida de la PTE (se tienen en cuenta las páginas físicas disponibles que indiques, por ejemplo 10 para «de la 0x0 a la 0x9»).
+- Si no queda ninguna página física libre se expulsa una página: la que indiques después de la dirección (`0xC300 0xB`) o, por defecto, la menos recientemente usada entre las que tienen historial (las de la TLB inicial y las accedidas). Si el enunciado no lo indica, conviene confirmar con él qué página se expulsa.
+- La dirección física es `PPN × tamaño de página + offset`.
+- Si una entrada de la TLB inicial no coincide con la PTE, la herramienta lo avisa y la usa tal cual.
+
+Los datos de entrada son una fila por línea. En la PTE, «-» en el PPN es una página en disco (V = 0) y las páginas que no escribas también valen V = 0.
+
 ## Prácticas
 
 La página **Prácticas** ofrece tres exámenes (**Fácil**, **Intermedio** y **Difícil**). Todos tienen las mismas diez actividades:
@@ -152,6 +174,7 @@ El botón del sol y la luna (arriba a la izquierda) cambia toda la web entre tem
 - una comparación con un modelo de referencia independiente (`tests/reference.js`) sobre programas aleatorios;
 - la generación del libro de Excel;
 - el modelo de ejercicios (`src/blockmodel.js`) frente al mismo modelo de referencia independiente;
+- el modelo de memoria virtual (`src/vmmodel.js`): traducción frente a un modelo de referencia independiente, reemplazo con ejemplos conocidos (FIFO, LRU y óptimo; anomalía de Belady), tamaños y tablas multinivel;
 - los tres exámenes de práctica: celdas únicas, dificultad creciente, variedad de casos, solución aceptada por el corrector y generación de los PDF.
 
 El modelo de referencia comprueba que el motor cumple las convenciones anteriores. No sustituye la comparación con la solución de un enunciado concreto: si tu asignatura usa otras convenciones, revisa el resultado con tu enunciado.

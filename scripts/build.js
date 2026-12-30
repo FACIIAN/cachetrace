@@ -4,6 +4,7 @@
  *   index.html, en/index.html        landing page (Spanish and English)
  *   simulador/index.html             cache simulator with Excel export
  *   calculadora/index.html           exercise calculator
+ *   memoria-virtual/index.html       virtual memory calculator (TLB, page table, sizes, replacement)
  *   practicas/index.html             practice exams
  *   practicas/soluciones/*.pdf       solutions of the three exams
  *   app/index.html                   redirect to the simulator (old address)
@@ -29,6 +30,7 @@ const SITE = (process.env.SITE_URL || '').replace(/\/$/, '');
 const L = require('../src/engine.js');
 const T = require('../src/blockmodel.js');
 const Exams = require('../src/exams.js');
+const VM = require('../src/vmmodel.js');
 const { examPdf } = require('../src/pdf.js');
 
 /* ---------- template helpers ---------- */
@@ -105,7 +107,13 @@ function toolMocks(t) {
   const prac = `<div class="ph"><span>${t.pm_title}</span><span class="bulb">${BULB}</span></div><div class="hintp">${t.pm_hint}</div>`
     + `<div class="scrl"><table><tr><th>${t.pm_h1}</th><th>${t.pm_h2}</th><th>${t.pm_h3}</th><th>${t.pm_h4}</th></tr>${rows}</table></div>`
     + `<div class="foot-row"><span class="pill2">${t.pm_check}</span><span>${t.pm_score}</span><span class="pill2 ghost">${t.pm_pdf}</span></div>`;
-  return { calc_mock: calc, prac_mock: prac };
+  // virtual memory preview: three accesses of the example shown by the tool
+  const vcfg = { vaBits: 16, pageBytes: 4096, ppnBits: 4, physPages: 10, tlbSize: 4 };
+  const vt = VM.parseTLB('0x2 0x3 1\n0x9 0x7 2\n0x5 0x0 3\n0xC 0x2 4', vcfg), vp = VM.parsePTE('0x0 0x4 1\n0x2 0x3 1\n0x5 0x0 1\n0x9 0x7 1\n0xB 0x1 1\n0xC 0x2 1\n0xE 0x9 1', vcfg), va = VM.parseAccesses('0x2A10\n0x7BCD\n0xB004', vcfg);
+  const vr = VM.translate(vcfg, vt.entries, vp.rows, va.accesses);
+  const cls = { HIT_TLB: 't', HIT_PTE: 'p', PFE: 'f' };
+  const vm = `<table class="minit"><tr><th>${t.vm_h1}</th><th>${t.vm_h2}</th><th>${t.vm_h3}</th></tr>${vr.rows.map((r) => `<tr><td>${VM.H(r.va, 4)}</td><td><span class="pl ${cls[r.kind]}">${VM.KIND[r.kind]}</span></td><td>${VM.H(r.pa, 4)}</td></tr>`).join('')}</table>`;
+  return { calc_mock: calc, prac_mock: prac, vm_mock: vm };
 }
 
 /* ---------- fonts and shared pieces ---------- */
@@ -122,14 +130,15 @@ const CHROME = read('src', 'shared', 'chrome.html').split('{{REPO_URL}}').join(R
 const LIBS = ['src/blockmodel.js', 'src/checker.js', 'src/hints.js', 'src/shared/hintui.js', 'src/shared/sizes.js'].map((f) => read(f)).join('\n');
 const SIZES_JS = read('src', 'shared', 'sizes.js');
 const EXAMS_JS = read('src', 'exams.js');
-[LIBS, EXAMS_JS, THEME_JS].forEach((c) => { if (/<\/script/i.test(c)) throw new Error('Un script contiene </script'); });
+const VM_JS = read('src', 'vmmodel.js');
+[LIBS, EXAMS_JS, VM_JS, THEME_JS].forEach((c) => { if (/<\/script/i.test(c)) throw new Error('Un script contiene </script'); });
 
 function buildPage(templateFile, extra) {
   let html = read('src', templateFile);
   const parts = {
     '<!--__HEAD_EXTRA__-->': '<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">\n<meta name="theme-color" content="#0B0D10">',
     '/*__THEME_JS__*/': THEME_JS, '/*__FONTS__*/': APP_FONTS, '/*__BASE_CSS__*/': BASE_CSS, '<!--__CHROME__-->': CHROME,
-    '/*__LIBS__*/': LIBS, '/*__SIZES__*/': SIZES_JS, '/*__EXAMS__*/': EXAMS_JS, ...extra,
+    '/*__LIBS__*/': LIBS, '/*__SIZES__*/': SIZES_JS, '/*__EXAMS__*/': EXAMS_JS, '/*__VM__*/': VM_JS, ...extra,
   };
   Object.entries(parts).forEach(([k, v]) => { html = put(html, k, v); });
   html = html.replace(/\{\{VERSION\}\}/g, VERSION).replace(/\{\{REPO_URL\}\}/g, REPO);
@@ -152,7 +161,7 @@ function buildLanding(lang, sim, examCount) {
   const dict = {
     ...t, ...buildMock(sim, lang), ...toolMocks(t),
     lang, root, version: VERSION, repo: REPO, home: './',
-    sim_href: `${root}simulador/`, calc_href: `${root}calculadora/`, prac_href: `${root}practicas/`, n_exercises: String(examCount),
+    sim_href: `${root}simulador/`, calc_href: `${root}calculadora/`, vm_href: `${root}memoria-virtual/`, prac_href: `${root}practicas/`, n_exercises: String(examCount),
     other_lang: isEs ? 'en' : 'es', other_href: isEs ? 'en/' : '../',
     href_es: SITE ? `${SITE}/` : (isEs ? './' : '../'), href_en: SITE ? `${SITE}/en/` : (isEs ? './en/' : './'),
     guide_href: `${REPO}/blob/main/docs/guide.${lang}.md`,
@@ -188,6 +197,7 @@ async function main() {
   for (const [name, code] of [['exceljs', excel], ['engine', engine]]) if (/<\/script/i.test(code)) throw new Error(`${name} contiene </script`);
   write('simulador/index.html', buildPage('app.template.html', { '/*__EXCELJS__*/': excel, '/*__ENGINE__*/': engine }));
   write('calculadora/index.html', buildPage('calculadora.template.html', {}));
+  write('memoria-virtual/index.html', buildPage('memoriavirtual.template.html', {}));
   write('practicas/index.html', buildPage('practicas.template.html', {}));
   write('app/index.html', '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../simulador/"><link rel="canonical" href="../simulador/"><title>CacheTrace</title></head><body><a href="../simulador/">Ir al simulador</a></body></html>\n');
 
@@ -208,13 +218,13 @@ async function main() {
 
   if (SITE) {
     write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-    const urls = ['/', '/en/', '/simulador/', '/calculadora/', '/practicas/'];
+    const urls = ['/', '/en/', '/simulador/', '/calculadora/', '/memoria-virtual/', '/practicas/'];
     write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
   }
 
   const size = (f) => (fs.statSync(path.join(DIST, f)).size / 1024).toFixed(0) + ' KB';
   console.log(`CacheTrace ${VERSION} · repo ${REPO}${SITE ? ' · site ' + SITE : ''}`);
-  ['index.html', 'en/index.html', 'simulador/index.html', 'calculadora/index.html', 'practicas/index.html', 'practicas/soluciones/examen-facil.pdf', 'practicas/soluciones/examen-medio.pdf', 'practicas/soluciones/examen-dificil.pdf']
+  ['index.html', 'en/index.html', 'simulador/index.html', 'calculadora/index.html', 'memoria-virtual/index.html', 'practicas/index.html', 'practicas/soluciones/examen-facil.pdf', 'practicas/soluciones/examen-medio.pdf', 'practicas/soluciones/examen-dificil.pdf']
     .forEach((f) => console.log('  dist/' + f.padEnd(42), size(f)));
 }
 

@@ -107,7 +107,7 @@
 <section class="stats" aria-label="{{stats_aria}}">
   <div class="wrap">
     <div class="stat"><b>4</b><span>{{stat1}}</span></div>
-    <div class="stat"><b>3</b><span>{{stat2}}</span></div>
+    <div class="stat"><b>4</b><span>{{stat2}}</span></div>
     <div class="stat"><b>{{n_exercises}}</b><span>{{stat3}}</span></div>
   </div>
 </section>
@@ -131,6 +131,13 @@
         <p>{{tc2_p}}</p>
         <ul class="mini"><li>{{tc2_a}}</li><li>{{tc2_b}}</li><li>{{tc2_c}}</li></ul>
         <a class="btn primary" href="{{calc_href}}">{{tc2_btn}}</a>
+      </article>
+      <article class="tcard">
+        <div class="prev" aria-hidden="true"><span class="cap-s">{{tc4_cap}}</span>{{vm_mock}}</div>
+        <h3>{{tc4_t}}</h3>
+        <p>{{tc4_p}}</p>
+        <ul class="mini"><li>{{tc4_a}}</li><li>{{tc4_b}}</li><li>{{tc4_c}}</li></ul>
+        <a class="btn primary" href="{{vm_href}}">{{tc4_btn}}</a>
       </article>
       <article class="tcard">
         <div class="prev" aria-hidden="true"><div class="lvs"><span class="lv facil">{{lv_easy}}</span><span class="lv medio">{{lv_mid}}</span><span class="lv dificil">{{lv_hard}}</span></div><span class="cap-s">{{tc3_cap}}</span></div>
@@ -253,6 +260,7 @@
     <div class="fl">
       <a href="{{sim_href}}">{{ft_sim}}</a>
       <a href="{{calc_href}}">{{ft_calc}}</a>
+      <a href="{{vm_href}}">{{ft_vm}}</a>
       <a href="{{prac_href}}">{{ft_prac}}</a>
       <a href="{{guide_href}}" target="_blank" rel="noopener">{{foot_docs}}</a>
       <a href="{{repo}}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">{{foot_changes}}</a>

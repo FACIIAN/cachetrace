@@ -2,13 +2,13 @@
 
 # CacheTrace
 
-**Cache memory toolkit for computer architecture courses: a simulator with Excel export, an exercise calculator and graded practice exams for direct-mapped, 2-way, 4-way and fully associative caches.**
+**Cache and virtual memory toolkit for computer architecture courses: a simulator with Excel export, exercise calculators (cache, and TLB and page table) and graded practice exams.**
 
-**Herramientas de memoria caché para arquitectura de computadores: simulador con exportación a Excel, calculadora de ejercicios y exámenes de práctica con corrección para mapeo directo, 2 vías, 4 vías y totalmente asociativa.**
+**Herramientas de memoria caché y memoria virtual para arquitectura de computadores: simulador con exportación a Excel, calculadoras de ejercicios (caché, y TLB y tabla de páginas) y exámenes de práctica con corrección.**
 
 [![Tests](https://github.com/FACIIAN/cachetrace/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/FACIIAN/cachetrace/actions/workflows/pages.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Web](https://faciian.github.io/cachetrace/) · [Simulator / Simulador](https://faciian.github.io/cachetrace/simulador/) · [Calculator / Calculadora](https://faciian.github.io/cachetrace/calculadora/) · [Practice / Prácticas](https://faciian.github.io/cachetrace/practicas/) · [English guide](docs/guide.en.md) · [Guía en español](docs/guide.es.md)
+[Web](https://faciian.github.io/cachetrace/) · [Simulator / Simulador](https://faciian.github.io/cachetrace/simulador/) · [Calculator / Calculadora](https://faciian.github.io/cachetrace/calculadora/) · [Virtual memory / Memoria virtual](https://faciian.github.io/cachetrace/memoria-virtual/) · [Practice / Prácticas](https://faciian.github.io/cachetrace/practicas/) · [English guide](docs/guide.en.md) · [Guía en español](docs/guide.es.md)
 
 English | [Español](#español)
 
@@ -16,17 +16,20 @@ English | [Español](#español)
 
 ## English
 
-CacheTrace has three tools that share the same rules and run entirely in your browser (no server, no account, nothing leaves your computer):
+CacheTrace has four tools that share the same rules and run entirely in your browser (no server, no account, nothing leaves your computer):
 
 | Tool | What it does |
 | --- | --- |
 | **Simulator** | Runs a small RISC-style program (`li`, `lw`, `sw`, `lb`, `sb`, `addi`, `bne`…) and replays every Fetch and Execute on four cache organizations at once. Hit or miss, eviction and write-back per access; cache and registers step by step; Excel export with formulas. |
 | **Calculator** | Takes the data of an exercise and solves the tables: block, offset and range of an address; line or set and tag; blocks that compete; access traces (`LW`/`SW`) on the four organizations; comparison between policies; and a set with an initial state resolved with write-back. |
+| **Virtual memory** | Takes the page table, the initial TLB and the accesses of an exercise and tells, for every address, whether it is a HIT TLB, a HIT PTE or a page fault (PFE), with the physical address, the TLB after each access and the final PTE. It also computes page table sizes, multilevel tables and FIFO, LRU and optimal page replacement. |
 | **Practice** | Three exams (easy, intermediate, hard) with ten activities each. Lightbulb hints, tolerant grading (`0x204` = `0X204`) with green and red cells, and a downloadable PDF with the solution. |
 
 The website is bilingual (Spanish and English) and has a light and a dark theme. The tools' interface is currently in Spanish.
 
 ![Calculator](docs/img/calculadora.png)
+
+![Virtual memory](docs/img/memoria-virtual.png)
 
 ### Highlights
 
@@ -35,6 +38,7 @@ The website is bilingual (Spanish and English) and has a light and a dark theme.
 - Memory, cache and block sizes entered as a number and a unit (bytes, Kbytes, Mbytes, Gbytes).
 - Write-back with write-allocate; LRU or FIFO in the simulator; invalid lines are filled in order.
 - Byte, half-word and word accesses; little-endian memory dumps byte by byte.
+- Virtual memory: translation with TLB and page table (HIT TLB, HIT PTE, PFE), sizes, multilevel tables and FIFO, LRU and optimal replacement.
 - Practice exams generated with the same verified engine: every answer is computed, never typed by hand.
 
 ![Practice](docs/img/practicas.png)
@@ -49,7 +53,7 @@ Open the [website](https://faciian.github.io/cachetrace/) and pick a tool. Nothi
 
 ### Conventions and limitations
 
-CacheTrace always applies the same rules: unified cache, initially empty unless an initial state is given; write-back with write-allocate; LRU, taking invalid lines first in ascending order; 32-bit words in little-endian. It models a fixed write policy and it is a study tool: check the results against your own problem statement. See the [technical guide](docs/guide.en.md) for the details.
+CacheTrace always applies the same rules: unified cache, initially empty unless an initial state is given; write-back with write-allocate; LRU, taking invalid lines first in ascending order; 32-bit words in little-endian. It models a fixed write policy and a single-level page table, and it is a study tool: check the results against your own problem statement. See the [technical guide](docs/guide.en.md) for the details.
 
 ### Development
 
@@ -66,6 +70,7 @@ npm start       # serve ./dist at http://localhost:8080
 | --- | --- |
 | `src/engine.js` | Parser, functional CPU, cache models and Excel workbook builder of the simulator. |
 | `src/blockmodel.js` | Block-level model used by the calculator and the exams (placement, traces, set resolution). |
+| `src/vmmodel.js` | Virtual memory model: translation with TLB and page table, sizes, multilevel tables and page replacement. |
 | `src/exams.js`, `src/checker.js`, `src/hints.js` | Exam data and solutions, tolerant answer checker and hints. |
 | `src/pdf.js` | PDF solutions, generated when the site is built. |
 | `src/*.template.html`, `src/shared/` | Pages of the three tools and the code they share (theme, top bar, hint button, size fields). |
@@ -83,12 +88,13 @@ The engines have no DOM code, so they can be tested from Node. Every change to t
 
 ## Español
 
-CacheTrace reúne tres herramientas que comparten las mismas reglas y se ejecutan por completo en tu navegador (sin servidor, sin cuentas y sin que nada salga de tu ordenador):
+CacheTrace reúne cuatro herramientas que comparten las mismas reglas y se ejecutan por completo en tu navegador (sin servidor, sin cuentas y sin que nada salga de tu ordenador):
 
 | Herramienta | Qué hace |
 | --- | --- |
 | **Simulador** | Ejecuta un programa tipo RISC (`li`, `lw`, `sw`, `lb`, `sb`, `addi`, `bne`…) y reproduce cada Fetch y Execute en cuatro organizaciones de caché a la vez. Hit o miss, expulsión y write-back por acceso; estado de la caché y de los registros paso a paso; exportación a Excel con fórmulas. |
 | **Calculadora** | Toma los datos de un ejercicio y resuelve las tablas: bloque, offset y rango de una dirección; línea o conjunto y tag; bloques que compiten; trazas de accesos (`LW`/`SW`) en las cuatro organizaciones; comparación entre políticas; y un conjunto con estado inicial resuelto con write-back. |
+| **Memoria virtual** | Toma la tabla de páginas, la TLB inicial y los accesos de un ejercicio y dice, para cada dirección, si es HIT TLB, HIT PTE o fallo de página (PFE), con la dirección física, la TLB tras cada acceso y la PTE final. También calcula tamaños de la PTE, tablas multinivel y reemplazo de páginas FIFO, LRU y óptimo. |
 | **Prácticas** | Tres exámenes (fácil, intermedio y difícil) con diez actividades cada uno. Pistas con una bombilla, corrección tolerante (`0x204` = `0X204`) con celdas en verde y rojo, y la solución descargable en PDF. |
 
 La web es bilingüe (español e inglés) y tiene tema claro y oscuro. La interfaz de las herramientas está por ahora en español.
@@ -100,6 +106,7 @@ La web es bilingüe (español e inglés) y tiene tema claro y oscuro. La interfa
 - Tamaños de memoria, caché y bloque con número y unidad (bytes, Kbytes, Mbytes, Gbytes).
 - Write-back con write-allocate; LRU o FIFO en el simulador; las líneas inválidas se ocupan por orden.
 - Accesos de byte, media palabra y palabra; dumps de memoria byte a byte en little-endian.
+- Memoria virtual: traducción con TLB y PTE (HIT TLB, HIT PTE, PFE), tamaños, tablas multinivel y reemplazo FIFO, LRU y óptimo.
 - Exámenes de práctica generados con el mismo motor verificado: cada respuesta se calcula, no se escribe a mano.
 
 ### Exámenes de práctica
@@ -112,7 +119,7 @@ Abre la [web](https://faciian.github.io/cachetrace/) y elige una herramienta. No
 
 ### Convenciones y limitaciones
 
-CacheTrace aplica siempre las mismas reglas: caché unificada, inicialmente vacía salvo que se indique un estado inicial; write-back con write-allocate; LRU, tomando primero las líneas inválidas en orden ascendente; palabras de 32 bits en little-endian. Modela una política de escritura fija y es una herramienta de estudio: contrasta los resultados con tu enunciado. Los detalles están en la [guía técnica](docs/guide.es.md).
+CacheTrace aplica siempre las mismas reglas: caché unificada, inicialmente vacía salvo que se indique un estado inicial; write-back con write-allocate; LRU, tomando primero las líneas inválidas en orden ascendente; palabras de 32 bits en little-endian. Modela una política de escritura fija y una tabla de páginas de un nivel, y es una herramienta de estudio: contrasta los resultados con tu enunciado. Los detalles están en la [guía técnica](docs/guide.es.md).
 
 ### Desarrollo
 
@@ -129,6 +136,7 @@ npm start       # sirve ./dist en http://localhost:8080
 | --- | --- |
 | `src/engine.js` | Parser, procesador funcional, modelos de caché y libro de Excel del simulador. |
 | `src/blockmodel.js` | Modelo a nivel de bloque que usan la calculadora y los exámenes (ubicación, trazas, resolución de un conjunto). |
+| `src/vmmodel.js` | Modelo de memoria virtual: traducción con TLB y tabla de páginas, tamaños, tablas multinivel y reemplazo de páginas. |
 | `src/exams.js`, `src/checker.js`, `src/hints.js` | Datos y soluciones de los exámenes, corrector tolerante y pistas. |
 | `src/pdf.js` | Soluciones en PDF, generadas al compilar la web. |
 | `src/*.template.html`, `src/shared/` | Páginas de las tres herramientas y el código que comparten (tema, barra superior, botón de pista, campos de tamaño). |

@@ -13,6 +13,8 @@
   function label(t) { return en ? (t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme') : (t === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'); }
   var timer;
   document.addEventListener('DOMContentLoaded', function () {
+    var page = document.body.getAttribute('data-page');
+    Array.prototype.forEach.call(document.querySelectorAll('.ct-nav a[data-nav]'), function (a) { if (a.getAttribute('data-nav') === page) a.setAttribute('aria-current', 'page'); });
     var buttons = document.querySelectorAll('[data-theme-toggle]');
     function sync() {
       var t = root.getAttribute('data-theme');
