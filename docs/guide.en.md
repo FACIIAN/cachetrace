@@ -124,6 +124,10 @@ The **Virtual memory** page solves address translation exercises with a TLB and 
 | Sizes and multilevel | Virtual address bits, page size, physical memory, extra bits per row and bytes per entry | Offset, VPN and PPN bits, PTE rows and size, virtual and physical capacity; and the multilevel table (entries per page, levels, bit split, size of the single table versus the first level, and memory accesses on a TLB miss) |
 | Page replacement | A sequence of pages and the number of slots | A table for each algorithm (FIFO, LRU and optimal) with the content of each slot, the page that leaves, hits and faults |
 
+**Step by step.** As in the simulator, you can go through the accesses with *Previous*, *Next* or the slider, or by clicking a row of the table. Below it you see the state of the TLB and of the page table after the chosen access, with the affected row marked, and an explanation of how that access works out. The *TLB per access* view reproduces the exam format: one column per access with the VPN, PPN and LRU of every row.
+
+**Excel.** The *Download Excel* button creates a workbook with the sheets *Enunciado* (statement), *Accesos* (colour-coded bits and formulas for the VPN, the offset and the physical address), *TLB por acceso* (exam format, optional), *PTE y TLB final* and *Tamaños* (with formulas). On the other tabs it exports the sizes and the multilevel table, or one sheet per replacement algorithm.
+
 **Conventions.**
 
 - The TLB is fully associative with LRU: **1 is the most recent entry** and the TLB size the oldest. A hit moves the entry to 1 and ages the ones that were more recent. A load uses a free row or replaces the entry with the highest LRU number, in the same row.
@@ -174,6 +178,7 @@ The sun and moon button (top left) switches the whole website between dark (defa
 - a comparison against an independent reference model (`tests/reference.js`) on random programs;
 - Excel workbook generation;
 - the exercise model (`src/blockmodel.js`) against the same independent reference model;
+- the virtual memory Excel workbook (`src/vmexcel.js`): sheets, formulas with their result, colours and change marks;
 - the virtual memory model (`src/vmmodel.js`): translation against an independent reference model, replacement with well-known examples (FIFO, LRU and optimal; Belady's anomaly), sizes and multilevel tables;
 - the three practice exams: unique cells, increasing difficulty, variety of cases, solution accepted by the checker and PDF generation.
 

@@ -1,6 +1,6 @@
 {
   "name": "cachetrace",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Simulador, calculadora de memoria virtual y prácticas de memoria caché (mapeo directo, SA2W, SA4W y totalmente asociativa)",
   "scripts": {
     "build": "node scripts/build.js",

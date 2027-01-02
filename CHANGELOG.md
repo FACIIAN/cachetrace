@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-29
+
+### Added
+- **Excel export** in the virtual memory tool: statement, accesses (colour-coded bits and formulas for the VPN, the offset and the physical address), the TLB after every access in the exam format, the final PTE and TLB, sizes with formulas, the multilevel table and one sheet per replacement algorithm.
+- Step-by-step view of the translation (previous, next, slider or click on a row) with the state of the TLB and the page table after the chosen access and an explanation of each access.
+- Bit ruler for the virtual and the physical address.
+- Tests for the workbook (69 in total).
+
+### Changed
+- The virtual memory page now has the same layout as the simulator: data on the left, results on the right, a summary table and a single place for the views.
+- The styles of the results (bit ruler, summary, trace, stepper and state tables) are shared between the tools.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

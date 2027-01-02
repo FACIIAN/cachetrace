@@ -124,6 +124,10 @@ La página **Memoria virtual** resuelve los ejercicios de traducción de direcci
 | Tamaños y multinivel | Bits de la dirección virtual, tamaño de página, memoria física, bits extra por fila y bytes por entrada | Bits de offset, VPN y PPN, filas y tamaño de la PTE, capacidad virtual y física; y la tabla multinivel (entradas por página, niveles, reparto de bits, tamaño de la tabla única frente al primer nivel y accesos a memoria con un miss en la TLB) |
 | Reemplazo de páginas | Secuencia de páginas y número de huecos | Tabla de cada algoritmo (FIFO, LRU y óptimo) con el contenido de cada hueco, la página que sale, hits y fallos |
 
+**Paso a paso.** Igual que en el simulador, puedes recorrer los accesos con *Anterior*, *Siguiente* o la barra, o pulsando una fila de la tabla. Debajo se muestran el estado de la TLB y el de la tabla de páginas después del acceso elegido, con la fila afectada marcada, y una explicación de cómo sale ese acceso. La vista *TLB por acceso* reproduce el formato del examen: una columna por acceso con el VPN, el PPN y el LRU de cada fila.
+
+**Excel.** El botón *Descargar Excel* genera un libro con las hojas *Enunciado*, *Accesos* (bits coloreados y fórmulas para el VPN, el offset y la dirección física), *TLB por acceso* (formato del examen, opcional), *PTE y TLB final* y *Tamaños* (con fórmulas). En las otras pestañas exporta los tamaños y la tabla multinivel, o una hoja por algoritmo de reemplazo.
+
 **Convenciones.**
 
 - La TLB es totalmente asociativa con LRU: **1 es la entrada más reciente** y el tamaño de la TLB la más antigua. Un hit pasa la entrada a 1 y envejece una posición las que eran más recientes. Una carga ocupa una fila libre o sustituye la entrada con el LRU más alto, en la misma fila.
@@ -174,6 +178,7 @@ El botón del sol y la luna (arriba a la izquierda) cambia toda la web entre tem
 - una comparación con un modelo de referencia independiente (`tests/reference.js`) sobre programas aleatorios;
 - la generación del libro de Excel;
 - el modelo de ejercicios (`src/blockmodel.js`) frente al mismo modelo de referencia independiente;
+- el libro de Excel de memoria virtual (`src/vmexcel.js`): hojas, fórmulas con su resultado, colores y marcas de cambio;
 - el modelo de memoria virtual (`src/vmmodel.js`): traducción frente a un modelo de referencia independiente, reemplazo con ejemplos conocidos (FIFO, LRU y óptimo; anomalía de Belady), tamaños y tablas multinivel;
 - los tres exámenes de práctica: celdas únicas, dificultad creciente, variedad de casos, solución aceptada por el corrector y generación de los PDF.
 

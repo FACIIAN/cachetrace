@@ -131,7 +131,8 @@ const LIBS = ['src/blockmodel.js', 'src/checker.js', 'src/hints.js', 'src/shared
 const SIZES_JS = read('src', 'shared', 'sizes.js');
 const EXAMS_JS = read('src', 'exams.js');
 const VM_JS = read('src', 'vmmodel.js');
-[LIBS, EXAMS_JS, VM_JS, THEME_JS].forEach((c) => { if (/<\/script/i.test(c)) throw new Error('Un script contiene </script'); });
+const VMEXCEL_JS = read('src', 'vmexcel.js');
+[LIBS, EXAMS_JS, VM_JS, VMEXCEL_JS, THEME_JS].forEach((c) => { if (/<\/script/i.test(c)) throw new Error('Un script contiene </script'); });
 
 function buildPage(templateFile, extra) {
   let html = read('src', templateFile);
@@ -197,7 +198,7 @@ async function main() {
   for (const [name, code] of [['exceljs', excel], ['engine', engine]]) if (/<\/script/i.test(code)) throw new Error(`${name} contiene </script`);
   write('simulador/index.html', buildPage('app.template.html', { '/*__EXCELJS__*/': excel, '/*__ENGINE__*/': engine }));
   write('calculadora/index.html', buildPage('calculadora.template.html', {}));
-  write('memoria-virtual/index.html', buildPage('memoriavirtual.template.html', {}));
+  write('memoria-virtual/index.html', buildPage('memoriavirtual.template.html', { '/*__EXCELJS__*/': excel, '/*__VMEXCEL__*/': VMEXCEL_JS }));
   write('practicas/index.html', buildPage('practicas.template.html', {}));
   write('app/index.html', '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../simulador/"><link rel="canonical" href="../simulador/"><title>CacheTrace</title></head><body><a href="../simulador/">Ir al simulador</a></body></html>\n');
 

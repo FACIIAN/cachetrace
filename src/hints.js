@@ -107,7 +107,7 @@ const Hints = (function () {
         <p>Columnas: <b>Actualizar TLB</b> = X en cada miss de la TLB (HIT PTE y PFE); <b>Actualizar PTE</b> = X solo en un PFE. En el LRU, 1 es la entrada más reciente y el tamaño de la TLB la más antigua.</p>`;
     },
     'vm-tlb'() {
-      return `<p>Cada columna es el estado de la TLB <b>después</b> de ese acceso (la columna 0 es el estado inicial). Las filas no se mueven: una entrada nueva ocupa la fila de la que sustituye. Las celdas amarillas son las que han cambiado de fila en ese acceso. Comprueba que los LRU de cada columna son siempre 1, 2, 3… sin repetirse.</p>`;
+      return `<p>Cada columna es el estado de la TLB <b>después</b> de ese acceso (la columna 0 es el estado inicial). Las filas no se mueven: una entrada nueva ocupa la fila de la que sustituye. Las celdas amarillas son las de la fila que se usa o se sustituye en ese acceso. Comprueba que los LRU de cada columna son siempre 1, 2, 3… sin repetirse.</p>`;
     },
     'vm-pte'() {
       return `<p>La PTE final es la inicial con los cambios de los fallos de página: una fila pasa de V = 0 a V = 1 y recibe el PPN de la página física asignada. Si hubo que expulsar una página porque no quedaban páginas físicas libres, su fila pasa a V = 0.</p>`;

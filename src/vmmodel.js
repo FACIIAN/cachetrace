@@ -225,7 +225,7 @@ const VMModel = (function () {
       const before = initial.get(v) || { ppn: null, v: 0 }, after = pte.get(v) || before;
       return { vpn: v, before, after, changed: before.v !== after.v || before.ppn !== after.ppn };
     });
-    return { cfg, geo: g, rows, totals, tlbStates, tlbInit: snapshot(tlbInit.map((e) => ({ ...e })), -1), tlbFinal: tlbStates[tlbStates.length - 1], pteFinal, warnings };
+    return { cfg, geo: g, rows, totals, tlbStates, tlbInit: snapshot(tlbInit.map((e) => ({ ...e })), -1), tlbFinal: tlbStates[tlbStates.length - 1], pteInit: pteInit.map((r) => ({ ...r })), pteFinal, warnings };
   }
 
   const KIND = { HIT_TLB: 'HIT TLB', HIT_PTE: 'HIT PTE', PFE: 'PFE' };
@@ -244,6 +244,30 @@ const VMModel = (function () {
       s += ` Después se carga en la TLB${row.replaced ? ` sustituyendo la entrada con LRU ${row.replaced.lru} (VPN ${H(row.replaced.vpn)})` : ' en una fila libre'}.`;
     }
     return s + ` Dirección física: PPN ${H(row.ppn)} y offset ${off} = ${H(row.pa, g.paHex)}.`;
+  }
+
+  /** Short comment of one access for the trace table. */
+  function brief(row) {
+    const rep = row.replaced ? `sustituye ${H(row.replaced.vpn)} (LRU ${row.replaced.lru})` : 'fila libre de la TLB';
+    if (row.kind === 'HIT_TLB') return row.oldLru === 1 ? 'LRU 1: la TLB no cambia' : `LRU ${row.oldLru} → 1`;
+    if (row.kind === 'HIT_PTE') return `miss TLB, PTE V = 1; ${rep}`;
+    const page = row.assigned === 'free' ? `página física ${H(row.ppn)} libre` : `expulsa ${H(row.evicted.vpn)} (PPN ${H(row.evicted.ppn)})`;
+    return `fallo de página: ${page}; ${rep}`;
+  }
+
+  /** PTE after the first p accesses, with the rows changed by access p marked. Rows: every one given plus every one touched. */
+  function pteAt(res, p) {
+    const map = new Map(res.pteInit.map((r) => [r.vpn, { ppn: r.v ? r.ppn : null, v: r.v }]));
+    let changed = new Set();
+    for (let i = 0; i < p; i++) {
+      const r = res.rows[i];
+      changed = new Set();
+      if (r.updPTE) {
+        if (r.evicted) { map.set(r.evicted.vpn, { ppn: null, v: 0 }); changed.add(r.evicted.vpn); }
+        map.set(r.vpn, { ppn: r.ppn, v: 1 }); changed.add(r.vpn);
+      }
+    }
+    return Array.from(map.entries()).sort((x, y) => x[0] - y[0]).map(([vpn, x]) => ({ vpn, ppn: x.ppn, v: x.v, changed: changed.has(vpn) }));
   }
 
   /* ---------------------------------------------------------------- sizing */
@@ -347,6 +371,6 @@ const VMModel = (function () {
     return { seq: out, errors };
   }
 
-  return { validate, geometry, parseTLB, parsePTE, parseAccesses, translate, explain, dimension, multilevel, replacement, parseSequence, H, hexs, sizeText, bigText, KIND };
+  return { validate, geometry, parseTLB, parsePTE, parseAccesses, translate, explain, brief, pteAt, dimension, multilevel, replacement, parseSequence, H, hexs, sizeText, bigText, KIND };
 })();
 if (typeof module !== 'undefined') module.exports = VMModel;
